@@ -14,7 +14,7 @@ import { mintInfo } from '@/lib/mints'
 import { Eligibility } from '@/ui/Eligibility'
 import { Status } from '@/ui/Status'
 import { useConfig } from '@/lib/useConfig'
-import { Faucet } from '@/ui/Faucet'
+import { Faucet, useBalance } from '@/ui/Faucet'
 
 export function OfferPage() {
   const { offer: key } = useParams()
@@ -245,6 +245,8 @@ function SubscribePanel({ offer, now, reload, accrued }: { offer: Offer; now: nu
   }, [offer, n])
   const tooLow = n > 0n && n < offer.minUnits
   const tooHigh = offer.maxUnits > 0n && n > offer.maxUnits
+  const { balance, reload: reloadBalance } = useBalance(state.status, offer.mint)
+  const lacking = balance !== null && n > 0n && balance < amount
 
   const landed = state.status === 'done' ? state.sig : null
   useEffect(() => {
@@ -283,7 +285,7 @@ function SubscribePanel({ offer, now, reload, accrued }: { offer: Offer; now: nu
           {sub.settled && <Row k="Receipts" v={`${units(Number(sub.allottedUnits))} ${offer.symbol}`} />}
         </dl>
         {open && (
-          <button className="btn btn-ghost mt-5 w-full" onClick={leave} disabled={state.status === 'signing' || state.status === 'sending'}>
+          <button className="btn btn-ghost mt-5 w-full" onClick={leave} disabled={busy(state)}>
             Withdraw commitment
           </button>
         )}
@@ -311,13 +313,14 @@ function SubscribePanel({ offer, now, reload, accrued }: { offer: Offer; now: nu
           </dl>
           {tooLow && <p className="mt-3 text-xs text-danger">Minimum is {offer.minUnits.toString()} units.</p>}
           {tooHigh && <p className="mt-3 text-xs text-danger">Maximum is {offer.maxUnits.toString()} units.</p>}
-          <Faucet refresh={state.status} mint={offer.mint} />
+          {lacking && <p className="mt-3 text-xs text-danger">You have less {sym} than this needs. Get test {sym} below first.</p>}
+          <Faucet refresh={state.status} mint={offer.mint} onSent={reloadBalance} />
           <Eligibility offer={offer} onChange={setAttestation} />
           {!publicKey ? (
             <p className="mt-5 text-sm text-mute">Connect a wallet to commit.</p>
           ) : (
-            <button className="btn btn-signal mt-5 w-full" disabled={n === 0n || tooLow || tooHigh || (Boolean(offer.gate) && !attestation) || state.status === 'signing' || state.status === 'sending'} onClick={commit}>
-              {state.status === 'signing' ? 'Sign in your wallet' : state.status === 'sending' ? 'Settling' : `Commit ${money(amount, offer.mintDecimals, sym)}`}
+            <button className="btn btn-signal mt-5 w-full" disabled={n === 0n || tooLow || tooHigh || lacking || (Boolean(offer.gate) && !attestation) || busy(state)} onClick={commit}>
+              {state.status === 'checking' ? 'Checking' : state.status === 'signing' ? 'Sign in your wallet' : state.status === 'sending' ? 'Settling' : `Commit ${money(amount, offer.mintDecimals, sym)}`}
             </button>
           )}
           <TxNote state={state} />
@@ -449,7 +452,7 @@ async function recallIxs(program: ReturnType<typeof useProgram>, offer: Offer, w
 }
 
 function busy(state: { status: string }) {
-  return state.status === 'signing' || state.status === 'sending'
+  return state.status === 'checking' || state.status === 'signing' || state.status === 'sending'
 }
 
 function Row({ k, v }: { k: string; v: string }) {

@@ -206,8 +206,8 @@ export function Issue() {
           {!publicKey ? (
             <p className="text-sm text-mute">Connect the issuer wallet to open a book.</p>
           ) : (
-            <button type="submit" className="btn btn-primary w-full" disabled={!valid || state.status === 'signing' || state.status === 'sending'}>
-              {state.status === 'signing' ? 'Sign in your wallet' : state.status === 'sending' ? 'Opening' : 'Open the book'}
+            <button type="submit" className="btn btn-primary w-full" disabled={!valid || state.status === 'checking' || state.status === 'signing' || state.status === 'sending'}>
+              {state.status === 'checking' ? 'Checking' : state.status === 'signing' ? 'Sign in your wallet' : state.status === 'sending' ? 'Opening' : 'Open the book'}
             </button>
           )}
           <TxNote state={state} />

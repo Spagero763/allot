@@ -2,6 +2,10 @@
 
 What was built, and when. Newest first.
 
+## 28 November
+
+Every transaction is now simulated against the chain before the wallet is asked to sign it. If it would fail, the wallet is never opened and the app says why: no SOL for fees, too little of the token, or the program's own error. Commit stays disabled until the wallet holds enough to pay for the units asked.
+
 ## 19 November
 - Fixed the offers list: it filtered accounts by the wrong size after the upgrade, so the home page showed no books. A program test and the end to end script now pin the size.
 

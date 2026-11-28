@@ -24,7 +24,7 @@ export function useBalance(refresh: unknown, mint: PublicKey = DEFAULT_MINT) {
   return { balance, reload: load }
 }
 
-export function Faucet({ refresh, mint = DEFAULT_MINT }: { refresh?: unknown; mint?: PublicKey }) {
+export function Faucet({ refresh, mint = DEFAULT_MINT, onSent }: { refresh?: unknown; mint?: PublicKey; onSent?: () => void }) {
   const { publicKey } = useWallet()
   const { balance, reload } = useBalance(refresh, mint)
   const info = mintInfo(mint)
@@ -38,6 +38,7 @@ export function Faucet({ refresh, mint = DEFAULT_MINT }: { refresh?: unknown; mi
       const body = (await response.json()) as { error?: string; gas?: boolean }
       if (!response.ok) return setState({ kind: 'error', message: body.error ?? 'The faucet did not answer.' })
       await reload()
+      onSent?.()
       setState({ kind: 'done', gas: Boolean(body.gas) })
     } catch {
       setState({ kind: 'error', message: 'The faucet did not answer.' })

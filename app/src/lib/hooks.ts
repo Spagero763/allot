@@ -1,5 +1,5 @@
 import { useAnchorWallet, useConnection, useWallet } from '@solana/wallet-adapter-react'
-import { PublicKey, Transaction, type Connection, type TransactionInstruction } from '@solana/web3.js'
+import { PublicKey, Transaction, TransactionMessage, VersionedTransaction, type Connection, type TransactionError, type TransactionInstruction } from '@solana/web3.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchOffer, fetchOffers, fetchSubscription, fetchSubscriptionsBy, fetchSubscriptionsOf, getProgram, strategyValue, type Offer, type Subscription } from 'allot-sdk'
 import type { Wallet } from '@coral-xyz/anchor'
@@ -170,7 +170,7 @@ export function useEarning(offer: Offer, poll = LOCAL ? 6000 : 12000): { earned:
   return { earned: Math.max(0, value - lent), perSecond, steady: Boolean(first) && last.at - first.at >= 24_000 }
 }
 
-export type TxState = { status: 'idle' } | { status: 'signing' } | { status: 'sending' } | { status: 'done'; sig: string } | { status: 'error'; message: string }
+export type TxState = { status: 'idle' } | { status: 'checking' } | { status: 'signing' } | { status: 'sending' } | { status: 'done'; sig: string } | { status: 'error'; message: string }
 
 export function useSend() {
   const { connection } = useConnection()
@@ -182,10 +182,16 @@ export function useSend() {
       if (!publicKey || busy.current) return null
       busy.current = true
       try {
+        setState({ status: 'checking' })
+        if ((await connection.getBalance(publicKey, 'confirmed')) < FEE_FLOOR) throw new Refused(NO_SOL)
+        const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed')
+        // the wallet is only asked to sign what has already run cleanly against the chain
+        const trial = new VersionedTransaction(new TransactionMessage({ payerKey: publicKey, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message())
+        const { value } = await connection.simulateTransaction(trial, { sigVerify: false, commitment: 'confirmed' })
+        if (value.err) throw new Refused(refusal(value.err, value.logs ?? []))
         setState({ status: 'signing' })
         const tx = new Transaction().add(...ixs)
         tx.feePayer = publicKey
-        const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed')
         tx.recentBlockhash = blockhash
         const sig = await sendTransaction(tx, connection, { preflightCommitment: 'confirmed' })
         setState({ status: 'sending' })
@@ -199,7 +205,7 @@ export function useSend() {
         setState({ status: 'done', sig })
         return sig
       } catch (e) {
-        setState({ status: 'error', message: friendly((e as Error).message) })
+        setState({ status: 'error', message: e instanceof Refused ? e.message : friendly((e as Error).message) })
         return null
       } finally {
         busy.current = false
@@ -209,6 +215,20 @@ export function useSend() {
   )
   const reset = useCallback(() => setState({ status: 'idle' }), [])
   return { send, state, reset }
+}
+
+const FEE_FLOOR = 20_000
+const NO_SOL = 'Your wallet needs a little devnet SOL for fees. The faucet on a book page sends some with the test tokens.'
+
+class Refused extends Error {}
+
+function refusal(err: TransactionError, logs: string[]): string {
+  const text = JSON.stringify(err)
+  if (/AccountNotFound|InsufficientFundsForFee|InvalidAccountForFee/.test(text)) return NO_SOL
+  const anchor = logs.map((l) => l.match(/Error Message: (.+?)\.?$/)).find(Boolean)
+  if (anchor) return `Not sent to your wallet: ${anchor[1]}.`
+  if (logs.some((l) => /insufficient (funds|lamports)/i.test(l))) return 'Not enough balance for this. The faucet on a book page sends test tokens and a little SOL.'
+  return 'This transaction would fail on chain, so it was not sent to your wallet.'
 }
 
 function friendly(message: string): string {
