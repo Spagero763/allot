@@ -6,7 +6,7 @@ Primary markets on Solana. An issuer opens a book, people commit stablecoins fro
 
 ## The problem
 
-When a public offer is oversubscribed, most of the money sent in has to go back. The Dangote Refinery offer closed about three times oversubscribed, which means roughly two naira in every three that subscribers sent has to be returned.
+When a public offer is oversubscribed, most of the money sent in has to go back. The Dangote Refinery IPO drew about ₦5.85 trillion of applications for ₦2.15 trillion of shares, so even after the 30% upsize the regulator allowed, more than half of the money sent has to be returned.
 
 On the usual rails that return takes weeks. The money earns nothing while it waits, the allotment is worked out where subscribers cannot see it, and a small subscriber has no way to confirm they were treated like a large one.
 
@@ -125,7 +125,7 @@ const wouldReceive = allotment(offer, 250n)
 
 ## Who builds this
 
-Allot is built by [Afolabi Ayomide Emmanuel](https://github.com/Spagero763), a protocol and smart contract developer in Nigeria who also ships the front end. It started from the Dangote Refinery offer, which closed about three times oversubscribed. More of his work is at [spagero.tech](https://spagero.tech).
+Allot is built by [Afolabi Ayomide Emmanuel](https://github.com/Spagero763), a protocol and smart contract developer in Nigeria who also ships the front end. It started from the Dangote Refinery IPO, which was about 2.7 times oversubscribed. More of his work is at [spagero.tech](https://spagero.tech).
 
 What was built on which day is in the [build log](CHANGELOG.md).
 
